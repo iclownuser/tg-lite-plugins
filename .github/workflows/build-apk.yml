@@ -1,0 +1,95 @@
+name: Build Telegram Lite Plugins APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Gradle build type (debug or standalone)"
+        required: false
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - standalone
+      arm64_only:
+        description: "Build arm64-v8a only (faster & smaller APK)"
+        required: false
+        default: true
+        type: boolean
+      extra_pip:
+        description: "Bundle requests & packaging alongside PyYAML"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout tg-lite-plugins
+        uses: actions/checkout@v4
+        with:
+          path: tg-lite-plugins
+
+      - name: Free extra runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/system-images /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Python 3.11 (for Chaquopy bytecode/pip)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Android SDK & NDK 27.2.12479018
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Clone DrKLO/Telegram (shallow with submodules)
+        run: |
+          git clone --depth=1 --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
+
+      - name: Apply tg-lite-plugins patch kit
+        run: |
+          FLAGS="--arm64-only"
+          if [ "${{ inputs.arm64_only }}" = "false" ]; then
+            FLAGS=""
+          fi
+          if [ "${{ inputs.extra_pip }}" = "true" ]; then
+            FLAGS="$FLAGS --extra-pip"
+          fi
+          python3 tg-lite-plugins/apply_to_telegram.py Telegram $FLAGS
+
+      - name: Build APK (TMessagesProj_AppStandalone)
+        working-directory: Telegram
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          GRADLE_OPTS: "-Xmx8g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+        run: |
+          chmod +x gradlew
+          if [ "${{ inputs.build_type }}" = "standalone" ]; then
+            ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace
+          else
+            ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug --no-daemon --stacktrace
+          fi
+
+      - name: Upload built APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-lite-plugins-${{ inputs.build_type || 'debug' }}
+          path: Telegram/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
