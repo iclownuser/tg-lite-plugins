@@ -30,7 +30,7 @@ import org.tglite.plugins.TgLitePluginHost
  * Renders any plugin's `create_settings()` items (Header, Switch, Selector, Divider,
  * Text, Input, EditText) using native Telegram cells.
  */
-class PluginSettingsActivity(private val plugin: PluginRecord) : BaseFragment() {
+open class PluginSettingsActivity(private val plugin: PluginRecord) : BaseFragment() {
     private var listLayout: LinearLayout? = null
     private val refreshListener: (String) -> Unit = { pid ->
         if (pid == plugin.id) {

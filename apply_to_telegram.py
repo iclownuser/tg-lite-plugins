@@ -40,7 +40,7 @@ def _replace_once(path: Path, old: str, new: str, tag: str) -> None:
     print(f"  [ok]   patched {path.name} ({tag})")
 
 
-def patch_gradle_files(tg: Path, extra_pip: bool, arm64_only: bool) -> None:
+def patch_gradle_files(tg: Path, extra_pip: bool, arm64_only: bool, python_version: str) -> None:
     # 1. settings.gradle: add Aliucord Maven repo for Aliuhook (LSPlant Xposed API)
     settings_gradle = tg / "settings.gradle"
     text = settings_gradle.read_text(encoding="utf-8")
@@ -98,11 +98,24 @@ def patch_gradle_files(tg: Path, extra_pip: bool, arm64_only: bool) -> None:
         if extra_pip:
             pip_pkgs.extend(['"requests"', '"packaging"'])
         pip_lines = "\n".join(f"            install {p}" for p in pip_pkgs)
+        abi_block = 'abiFilters "arm64-v8a"' if arm64_only else 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"'
         extra_block = f"""
 // TGLITE_PLUGINS_BLOCK
+repositories {{
+    maven {{ url 'https://maven.aliucord.com/releases' }}
+}}
+
+android {{
+    defaultConfig {{
+        ndk {{
+            {abi_block}
+        }}
+    }}
+}}
+
 chaquopy {{
     defaultConfig {{
-        version = "3.11"
+        version = "{python_version}"
         pip {{
 {pip_lines}
         }}
@@ -128,6 +141,12 @@ dependencies {{
         orig = app_txt
         app_txt = re.sub(r"\bminSdk\s+23\b", "minSdk 24", app_txt)
         app_txt = app_txt.replace("-DANDROID_PLATFORM=android-23", "-DANDROID_PLATFORM=android-24")
+        if "maven.aliucord.com" not in app_txt:
+            app_txt = app_txt.replace(
+                "repositories {\n    mavenCentral()\n    google()",
+                "repositories {\n    mavenCentral()\n    google()\n    maven { url 'https://maven.aliucord.com/releases' }",
+                1,
+            )
         if arm64_only:
             app_txt = app_txt.replace(
                 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"',
@@ -236,6 +255,7 @@ def main() -> None:
     parser.add_argument("telegram_dir", help="Path to clean DrKLO/Telegram checkout")
     parser.add_argument("--extra-pip", action="store_true", help="Bundle requests + packaging in addition to PyYAML")
     parser.add_argument("--arm64-only", action="store_true", help="Build only arm64-v8a ABI (faster & smaller APK)")
+    parser.add_argument("--python-version", default="3.11", help="Embedded Chaquopy Python version (e.g. 3.11 or 3.12)")
     args = parser.parse_args()
 
     tg = Path(args.telegram_dir).resolve()
@@ -248,7 +268,7 @@ def main() -> None:
     _copy_tree(KIT_ROOT / "python", tg / "TMessagesProj" / "src" / "main" / "python")
     print("  [ok]   copied Python SDK + Elyx loader")
 
-    patch_gradle_files(tg, extra_pip=args.extra_pip, arm64_only=args.arm64_only)
+    patch_gradle_files(tg, extra_pip=args.extra_pip, arm64_only=args.arm64_only, python_version=args.python_version)
     patch_java_hooks(tg)
     print("\nDone! You can now build the APK with :TMessagesProj_AppStandalone:assembleAfatDebug or assembleAfatStandalone.")
 

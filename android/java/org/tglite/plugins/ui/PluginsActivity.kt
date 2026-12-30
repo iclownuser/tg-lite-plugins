@@ -75,7 +75,7 @@ class PluginsActivity : BaseFragment() {
         // Action section
         val installCell = TextCell(context).apply {
             setBackgroundColor(cardBg)
-            setTextAndIcon("Install plugin (.elyx / .plugin)", R.drawable.msg_addfile, true)
+            setTextAndIcon("Install plugin (.elyx / .plugin)", R.drawable.msg_add, true)
             setOnClickListener { openFilePicker() }
         }
         list.addView(installCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
