@@ -205,14 +205,22 @@ class PluginsActivity : BaseFragment() {
             AndroidUtilities.runOnUIThread {
                 rebuildList(act)
                 if (rec.hasError()) {
-                    BulletinFactory.of(this).createErrorBulletin("Loaded with error: ${rec.lastError}").show()
+                    AlertDialog.Builder(act)
+                        .setTitle("Plugin Error (${rec.name})")
+                        .setMessage(rec.lastError ?: "Unknown error")
+                        .setPositiveButton("OK", null)
+                        .show()
                 } else {
                     BulletinFactory.of(this).createSuccessBulletin("Installed ${rec.name}").show()
                 }
             }
         } catch (t: Throwable) {
             FileLog.e("TgLitePlugins: install from picker failed", t)
-            BulletinFactory.of(this).createErrorBulletin("Install failed: ${t.message}").show()
+            AlertDialog.Builder(act)
+                .setTitle("Install Failed")
+                .setMessage(t.stackTraceToString().take(2000))
+                .setPositiveButton("OK", null)
+                .show()
         }
     }
 

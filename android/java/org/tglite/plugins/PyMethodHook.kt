@@ -15,9 +15,9 @@ class PyMethodHook(
     priority: Int = PRIORITY_DEFAULT,
 ) : XC_MethodHook(priority) {
 
-    private val hasBefore: Boolean = pyHandler.containsKey("before_hooked_method") || hasAttr(pyHandler, "before_hooked_method")
-    private val hasAfter: Boolean = pyHandler.containsKey("after_hooked_method") || hasAttr(pyHandler, "after_hooked_method")
-    private val hasReplace: Boolean = pyHandler.containsKey("replace_hooked_method") || hasAttr(pyHandler, "replace_hooked_method")
+    private val hasBefore: Boolean = hasAttr(pyHandler, "before_hooked_method")
+    private val hasAfter: Boolean = hasAttr(pyHandler, "after_hooked_method")
+    private val hasReplace: Boolean = hasAttr(pyHandler, "replace_hooked_method")
 
     @Volatile
     private var active: Boolean = true

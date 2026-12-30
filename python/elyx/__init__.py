@@ -15,16 +15,20 @@ try:
 except Exception:
     yaml = None
 
-from android_utils import OnClickListener as _BaseOnClick, R as _BaseRunnable, log
+from android_utils import log
 
 try:
+    from android.view import View as _View
     from java import dynamic_proxy as _dynamic_proxy, jclass as _jclass
+    from java.lang import Runnable as _JRunnable
     _Utilities = _jclass("org.telegram.messenger.Utilities")
     _LocaleController = _jclass("org.telegram.messenger.LocaleController")
     _HostBridge = _jclass("org.tglite.plugins.TgLitePluginHost")
 except Exception:
+    _View = None
     _dynamic_proxy = None
     _jclass = None
+    _JRunnable = None
     _Utilities = None
     _LocaleController = None
     _HostBridge = None
@@ -319,14 +323,36 @@ def _wrap_cb(fn: Callable[..., Any], extra_args: tuple, returns: bool = False, d
     return _inner
 
 
-class Runnable(_BaseRunnable):
-    def __init__(self, fn: Callable[..., Any], *extra_args: Any):
-        super().__init__(_wrap_cb(fn, extra_args, returns=False))
+if _dynamic_proxy is not None and _JRunnable is not None and _View is not None:
+    class Runnable(_dynamic_proxy(_JRunnable)):
+        def __init__(self, fn: Callable[..., Any], *extra_args: Any):
+            super().__init__()
+            self._cb = _wrap_cb(fn, extra_args, returns=False)
 
+        def run(self) -> None:
+            self._cb()
 
-class OnClickListener(_BaseOnClick):
-    def __init__(self, fn: Callable[..., Any], *extra_args: Any):
-        super().__init__(_wrap_cb(fn, extra_args, returns=False))
+    class OnClickListener(_dynamic_proxy(_View.OnClickListener)):
+        def __init__(self, fn: Callable[..., Any], *extra_args: Any):
+            super().__init__()
+            self._cb = _wrap_cb(fn, extra_args, returns=False)
+
+        def onClick(self, view: Any) -> None:
+            self._cb(view)
+else:
+    class Runnable:
+        def __init__(self, fn: Callable[..., Any], *extra_args: Any):
+            self._cb = _wrap_cb(fn, extra_args, returns=False)
+
+        def run(self) -> None:
+            self._cb()
+
+    class OnClickListener:
+        def __init__(self, fn: Callable[..., Any], *extra_args: Any):
+            self._cb = _wrap_cb(fn, extra_args, returns=False)
+
+        def onClick(self, view: Any) -> None:
+            self._cb(view)
 
 
 _PROXY_CACHE: Dict[Any, type] = {}
